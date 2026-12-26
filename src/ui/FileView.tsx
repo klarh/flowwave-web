@@ -1,6 +1,8 @@
 import { useRef } from 'preact/hooks';
 import { useApp } from '../store';
 import { SOURCE } from '../core/flow';
+
+const WEB_REPO = 'https://github.com/klarh/flowwave-web';
 import { Btn, Section } from './widgets';
 
 function download(name: string, data: BlobPart, type: string) {
@@ -51,8 +53,16 @@ export function FileView() {
         <pre class="code big">{code}</pre>
       </Section>
       <div class="hint pad-x">
-        Built from flowwave {SOURCE.commit}: “{SOURCE.subject}”. Velocities, nudges, locks and MOTION are kept for the FM-1
-        but not heard here.
+        Built from flowwave{' '}
+        {SOURCE.repo && !SOURCE.commit.includes('+')
+          ? <a href={`${SOURCE.repo}/tree/${SOURCE.commit}`} target="_blank" rel="noopener">{SOURCE.commit.slice(0, 7)}</a>
+          : SOURCE.commit.slice(0, 7)}
+        : “{SOURCE.subject}”. Velocities, nudges, locks and MOTION are kept for the FM-1 but not heard here.
+      </div>
+      <div class="hint pad-x">
+        Source: <a href={WEB_REPO} target="_blank" rel="noopener">flowwave-web</a> (AGPL-3.0, with{' '}
+        <a href="https://codeberg.org/uzu/strudel" target="_blank" rel="noopener">Strudel</a>) and{' '}
+        <a href={SOURCE.repo ?? 'https://github.com/klarh/flowwave'} target="_blank" rel="noopener">flowwave</a>.
       </div>
     </div>
   );

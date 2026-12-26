@@ -300,3 +300,5 @@ code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
   .stepper { min-width: 84px; flex-basis: 84px; }
   .header { gap: 5px; padding: 6px; }
 }
+
+.hint a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

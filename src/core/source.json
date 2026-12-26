@@ -1,1 +1,1 @@
-{ "firmware": "flowwave", "commit": "3f1bce1", "subject": "Flow: a Pad chord's in-step arp (ARP on the step's second page)", "built": "2026-12-23T13:46:25Z" }
+{ "firmware": "flowwave", "repo": "https://github.com/klarh/flowwave", "commit": "b78b8b72365c93ff908338c0246fdc50e125c154", "subject": "Drop Fune's ports flowwave doesn't use: web, macOS packaging, Cardputer Zero, czemu, PortMaster", "built": "2026-12-26T21:57:08Z" }

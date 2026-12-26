@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "description": "flowwave in a browser: the FM-1 firmware's own project model (compiled to WebAssembly), played through Strudel",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klarh/flowwave-web.git"
+  },
+  "homepage": "https://klarh.github.io/flowwave-web/",
   "scripts": {
     "core": "bash scripts/build-core.sh",
     "dev": "vite --host",

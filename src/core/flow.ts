@@ -4,7 +4,7 @@
 import FlowCoreFactory from './flowcore.js';
 import source from './source.json' with { type: 'json' };
 
-export const SOURCE = source as { firmware: string; commit: string; subject: string; built: string };
+export const SOURCE = source as { firmware: string; repo?: string; commit: string; subject: string; built: string };
 
 const C = {
   LINES: 0, INSTR: 1, PIECES: 2, CHAIN: 3, XF: 4, STEPS: 5, LANES: 6, PARAMS: 7, CHORD: 8, LOCKS: 9, LOCK_NONE: 10, NO_NOTE: 11,
