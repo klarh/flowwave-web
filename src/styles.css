@@ -160,9 +160,11 @@ code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .cell {
   height: 22px; border-radius: 3px; background: #262a32; position: relative; cursor: pointer;
 }
-.cell.beat { background: #2c313a; }
-.cell.root { background: #252b30; }
-.cell.beat.root { background: #2b3238; }
+/* (the column and row tints: :where() keeps them at .cell's weight, so every state below (on, chord, held, play) wins,
+ * even on a beat column's root row) */
+.cell:where(.beat) { background: #2c313a; }
+.cell:where(.root) { background: #252b30; }
+.cell:where(.beat.root) { background: #2b3238; }
 .cell.cursor { outline: 1px solid rgba(255, 159, 67, 0.55); outline-offset: -1px; }
 .cell.play { background: #3d3a24; }
 .cell.held { background: color-mix(in srgb, var(--accent) 35%, #262a32); border-radius: 0; }
