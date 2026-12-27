@@ -95,6 +95,9 @@ itself is tied to Fune's screen and keys, so it can't be compiled in.
   screen: a piano roll for PADs, a chord palette (I–VII, sevenths, ♭/♯ and Strudel Flow's kinds) for CHORD lines, lanes
   for BEATs. KEYS (live play and recording) isn't here yet.
 - **Undo** (ctrl+z) and autosave in the browser. Space is play/stop on desktop.
+- **Tempo:** drag the BPM number (up or right is faster) or scroll on it. Tap it for a panel: type a tempo, jump by
+  1/5/10, halve or double it, or pick a common one. TAP sets it from your taps, and `[` `]` nudge it on a keyboard
+  (shift: by 10).
 
 ## Moving a project between the two
 

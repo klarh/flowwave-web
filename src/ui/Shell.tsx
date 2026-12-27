@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp, usePlayhead, type View } from '../store';
 import { LF, PF } from '../core/flow';
 import { INST_COLORS } from '../sounds';
@@ -23,6 +23,10 @@ export function Shell() {
       if (e.code === 'Space') { e.preventDefault(); a.togglePlay(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? a.doRedo() : a.doUndo(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); a.doRedo(); }
+      else if (!e.ctrlKey && !e.metaKey && (e.code === 'BracketLeft' || e.code === 'BracketRight')) {   // [ ] tempo (shift: by 10)
+        e.preventDefault();
+        setBpm(a, a.f.proj(PF.BPM) + (e.code === 'BracketRight' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+      }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -70,11 +74,87 @@ export function Shell() {
   );
 }
 
+const BPM_MIN = 20, BPM_MAX = 300;   // (fw_api.c clamps to these as well)
+const PRESETS = [70, 85, 90, 100, 110, 120, 125, 128, 135, 140, 160, 174];
+
+function setBpm(a: ReturnType<typeof useApp>, v: number) {
+  const b = Math.round(Math.min(BPM_MAX, Math.max(BPM_MIN, v)));
+  if (b !== a.f.proj(PF.BPM)) a.live(() => a.f.setProj(PF.BPM, b));
+}
+
+/** the BPM readout: drag it (up or right is faster) or scroll on it to change the tempo; a tap without a drag opens the panel */
+function BpmValue(props: { onTap: () => void }) {
+  const a = useApp();
+  const drag = useRef<{ x: number; y: number; bpm: number; moved: boolean } | null>(null);
+  const PX = 4;   // (pixels a BPM)
+  return (
+    <div class="bpm-value" title="drag or scroll to change the tempo, tap for more ([ and ] on a keyboard)"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* (no capture: the drag still works over the readout) */ }
+        drag.current = { x: e.clientX, y: e.clientY, bpm: a.f.proj(PF.BPM), moved: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        const dist = (e.clientX - d.x) - (e.clientY - d.y);   // (right and up both count as faster)
+        if (!d.moved && Math.abs(dist) < 6) return;
+        d.moved = true;
+        setBpm(a, d.bpm + Math.trunc(dist / PX));
+      }}
+      onPointerUp={() => { const d = drag.current; drag.current = null; if (d && !d.moved) props.onTap(); }}
+      onPointerCancel={() => { drag.current = null; }}
+      onWheel={(e) => {
+        e.preventDefault();
+        if (e.deltaY) setBpm(a, a.f.proj(PF.BPM) + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+      }}>
+      <b>{a.f.proj(PF.BPM)}</b><small>BPM</small>
+    </div>
+  );
+}
+
+/** quicker tempo changes: type it, jump by 1/5/10, halve or double it, or pick a common one */
+function TempoPanel(props: { onClose: () => void }) {
+  const a = useApp();
+  const bpm = a.f.proj(PF.BPM);
+  const [text, setText] = useState(String(bpm));
+  useEffect(() => { setText(String(bpm)); }, [bpm]);
+  const commit = (raw: string) => { const v = parseInt(raw, 10); if (Number.isFinite(v)) setBpm(a, v); else setText(String(bpm)); };
+  return (
+    <>
+      <div class="tempo-scrim" onPointerDown={props.onClose} />
+      <div class="tempo-panel" role="dialog" aria-label="tempo">
+        <div class="tempo-row">
+          <input class="tempo-input" type="number" inputMode="numeric" min={BPM_MIN} max={BPM_MAX} value={text}
+            onInput={(e) => setText((e.target as HTMLInputElement).value)}
+            onBlur={(e) => commit((e.target as HTMLInputElement).value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { commit((e.target as HTMLInputElement).value); props.onClose(); } else if (e.key === 'Escape') props.onClose(); }} />
+          <span class="tempo-unit">BPM</span>
+          <div class="spacer" />
+          <button class="btn" onClick={() => setBpm(a, bpm / 2)} title="half time">÷2</button>
+          <button class="btn" onClick={() => setBpm(a, bpm * 2)} title="double time">×2</button>
+          <button class="btn icon" onClick={props.onClose} title="close">✕</button>
+        </div>
+        <div class="tempo-steps">
+          {[-10, -5, -1, 1, 5, 10].map((d) => (
+            <RepeatButton class="btn" onStep={() => setBpm(a, a.f.proj(PF.BPM) + d)}>{d > 0 ? `+${d}` : `−${-d}`}</RepeatButton>
+          ))}
+        </div>
+        <div class="tempo-presets">
+          {PRESETS.map((p) => (
+            <button class={`btn${p === bpm ? ' on' : ''}`} onClick={() => setBpm(a, p)}>{p}</button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function Header() {
   const a = useApp();
   const cyc = usePlayhead(15);
   const taps = useRef<number[]>([]);
-  const bpm = a.f.proj(PF.BPM);
+  const [panel, setPanel] = useState(false);
   const tap = () => {
     const now = performance.now();
     const t = taps.current.filter((x) => now - x < 2000);
@@ -84,7 +164,7 @@ function Header() {
       const gaps = t.slice(1).map((x, i) => x - t[i]);
       const avg = gaps.reduce((s, g) => s + g, 0) / gaps.length;
       const b = Math.round(60000 / avg);
-      a.live(() => a.f.setProj(PF.BPM, b));
+      setBpm(a, b);
     }
   };
   let pos = '';
@@ -104,15 +184,16 @@ function Header() {
         {a.engine.loading ? '…' : a.engine.playing ? '■' : '▶'}
       </button>
       <div class="bpm">
-        <RepeatButton class="stepper-btn" onStep={() => a.live(() => a.f.setProj(PF.BPM, a.f.proj(PF.BPM) - 1))}>‹</RepeatButton>
-        <div class="bpm-value"><b>{bpm}</b><small>BPM</small></div>
-        <RepeatButton class="stepper-btn" onStep={() => a.live(() => a.f.setProj(PF.BPM, a.f.proj(PF.BPM) + 1))}>›</RepeatButton>
+        <RepeatButton class="stepper-btn" onStep={() => setBpm(a, a.f.proj(PF.BPM) - 1)}>‹</RepeatButton>
+        <BpmValue onTap={() => setPanel(!panel)} />
+        <RepeatButton class="stepper-btn" onStep={() => setBpm(a, a.f.proj(PF.BPM) + 1)}>›</RepeatButton>
       </div>
       <button class="btn tap" onPointerDown={tap}>TAP</button>
       <div class="pos">{pos}</div>
       <div class="spacer" />
       <button class="btn icon" disabled={!a.canUndo()} onClick={() => a.doUndo()} title="undo (ctrl+z)">↶</button>
       <button class="btn icon" disabled={!a.canRedo()} onClick={() => a.doRedo()} title="redo (ctrl+shift+z)">↷</button>
+      {panel && <TempoPanel onClose={() => setPanel(false)} />}
     </header>
   );
 }
