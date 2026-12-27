@@ -27,6 +27,22 @@ before pushing a firmware update.
 Projects are kept in each browser (localStorage), so a phone and a desktop each have their own. To move a song between
 them, use FILE → SAVE .FLW / OPEN .FLW.
 
+## Installing it (PWA)
+
+On the hosted page, use the browser's install option: on iOS, Safari's Share → Add to Home Screen; on Android or
+desktop Chrome, Install. It then opens full screen from its own icon, and works offline:
+
+- **The page itself** (the app, the wasm core, the icons) is cached when it first loads.
+- **Sounds are cached as they're played.** A kit, sample or soundfont heard once plays offline after that. One never
+  played needs a network the first time. The synths (Saw Lead, Fat Bass, Supersaw…) need nothing.
+- **Updates wait for you.** After a deploy, the page shows "A new version of flowwave is ready" with an UPDATE button.
+  It never reloads by itself in the middle of playing.
+- **On iOS, the installed app keeps its own storage,** apart from Safari's. Move a project between the two with
+  SAVE/OPEN .FLW.
+
+It's `vite-plugin-pwa` (Workbox), configured in `vite.config.ts`. The service worker runs only in a production build
+(`npm run build && npm run preview`), never under `npm run dev`. The icons in `public/` are rendered from `icon.svg`.
+
 ## How it stays in sync with the FM-1
 
 The song model doesn't live in this repo. It's [flowwave](https://github.com/klarh/flowwave)'s own C (`src/flow`),
@@ -102,6 +118,7 @@ FILE → SAVE .FLW, then on the computer with the FM-1 attached (from the firmwa
 | `src/store.ts` | selection, undo, autosave, the program sent to Strudel, `fl_ui.c`'s editing helpers |
 | `src/ui/` | the views (Preact) |
 | `tests/core.test.ts` | the core against Strudel |
+| `public/icon*.png`, `apple-touch-icon.png` | the app's icons (maskable has the artwork in the safe zone) |
 | `public/phone.html` | dev: the app framed at two phone sizes, for checking layouts on a desktop |
 
 ## Licences

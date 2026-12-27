@@ -58,6 +58,13 @@ export function Shell() {
           The browser is holding the sound back: tap here to turn audio on
         </button>
       )}
+      {a.updateReady && (
+        <div class="update-bar">
+          <span>A new version of flowwave is ready.</span>
+          <button class="btn" onClick={() => a.updateReady?.()}>UPDATE</button>
+          <button class="btn icon" title="later" onClick={() => a.ui(() => { a.updateReady = null; })}>✕</button>
+        </div>
+      )}
       {a.engine.error && <div class="error-bar" title={a.engine.error}>Strudel: {a.engine.error}</div>}
     </div>
   );

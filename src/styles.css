@@ -302,3 +302,10 @@ code, pre { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 }
 
 .hint a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.update-bar {
+  position: fixed; left: 10px; right: 10px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 11;
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 10px;
+  background: var(--panel2); border: 1px solid var(--accent); font-size: 13px;
+}
+.update-bar span { flex: 1; }
+@media (min-width: 960px) { .update-bar { left: auto; width: 420px; } }

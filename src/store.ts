@@ -26,6 +26,8 @@ export class App {
   clip: PieceSnap | null = null;   // a copied piece
   perfLatch = 0;
   toast = '';
+  /** a new version is downloaded and waiting: calling this saves and reloads into it */
+  updateReady: (() => void) | null = null;
   private toastTimer = 0;
   private undo: Uint8Array[] = [];
   private redo: Uint8Array[] = [];
