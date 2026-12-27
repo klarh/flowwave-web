@@ -13,8 +13,9 @@ const UNDO_MAX = 100;
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-/** a Pad's grid: degrees shown at once (the FM-1's 16 white keys are degrees 0..15), and the degrees a step takes */
-export const PAD_ROWS = 15, DEG_MIN = -24, DEG_MAX = 48;
+/** a Pad's grid: the degrees shown at once, as many as the screen has room for between these (the FM-1's white keys
+ * enter degrees 0..15; MAKE UP and transposing go past them), and the degrees a step takes (fl_graph.h) */
+export const PAD_ROWS_MIN = 15, PAD_ROWS_MAX = 29, DEG_MIN = -24, DEG_MAX = 48;
 
 export class App {
   readonly f: Flow;
@@ -222,8 +223,23 @@ export class App {
 
   get pc() { return this.piece[this.line]; }
 
-  /** a Pad's grid: each line's lowest degree shown (PAD_ROWS from there), the page's own, not kept */
+  /** a Pad's grid: how many degrees it shows (set by the grid from the screen's height) */
+  padRows = PAD_ROWS_MIN;
+  /** a Pad's grid: each line's lowest degree shown (padRows from there), the page's own, not kept */
   rowBase: number[] = [];
+  /** the lowest degree a line's grid shows: where it was scrolled, or else 0 (the FM-1's keys), an octave lower when the
+   * screen has room for three octaves of rows (then a made-up piece, -3..9, shows whole) */
+  viewBase(li = this.line) { return this.rowBase[li] ?? (this.padRows >= 21 ? -7 : 0); }
+  setPadRows(n: number) {
+    n = Math.max(PAD_ROWS_MIN, Math.min(PAD_ROWS_MAX, n));
+    if (n === this.padRows) return;
+    this.padRows = n;
+    for (let li = 0; li < this.f.K.LINES; li++) {   // (a scrolled grid keeps its top within the range)
+      if (this.rowBase[li] != null) this.rowBase[li] = Math.min(this.rowBase[li], DEG_MAX - n + 1);
+    }
+    this.revealNotes();
+    this.bump(false);
+  }
   /** the degrees a Pad's piece plays (its notes and their chord notes): [lowest, highest], or null when it's empty */
   padRange(li = this.line, p = this.piece[li]): [number, number] | null {
     const f = this.f, K = f.K, len = f.pieceLen(li, p);
@@ -244,15 +260,15 @@ export class App {
     if (this.f.line(li, LF.KIND) !== this.f.K.FK_PAD) return;
     const r = this.padRange(li);
     if (!r) return;
-    const [lo, hi] = r, cur = this.rowBase[li] ?? 0, top = (b: number) => b + PAD_ROWS - 1;
+    const rows = this.padRows, [lo, hi] = r, cur = this.viewBase(li), top = (b: number) => b + rows - 1;
     if (lo >= cur && hi <= top(cur)) return;
     const fits: number[] = [];
-    for (let b = DEG_MIN; b <= DEG_MAX - PAD_ROWS + 1; b++) {
-      if ((b % 7 === 0 || b === DEG_MIN || b === DEG_MAX - PAD_ROWS + 1) && lo >= b && hi <= top(b)) fits.push(b);
+    for (let b = DEG_MIN; b <= DEG_MAX - rows + 1; b++) {
+      if ((b % 7 === 0 || b === DEG_MIN || b === DEG_MAX - rows + 1) && lo >= b && hi <= top(b)) fits.push(b);
     }
     this.rowBase[li] = fits.length
       ? fits.reduce((x, y) => (Math.abs(y - cur) < Math.abs(x - cur) ? y : x))
-      : Math.max(DEG_MIN, Math.min(DEG_MAX - PAD_ROWS + 1, lo));
+      : Math.max(DEG_MIN, Math.min(DEG_MAX - rows + 1, lo));
     this.bump(false);
   }
   get kind() { return this.f.line(this.line, LF.KIND); }

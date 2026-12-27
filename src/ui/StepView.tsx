@@ -1,5 +1,5 @@
-import { useState } from 'preact/hooks';
-import { useApp, usePlayhead, type App, PAD_ROWS, DEG_MIN, DEG_MAX } from '../store';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useApp, usePlayhead, type App, DEG_MIN, DEG_MAX } from '../store';
 import { LF, SF } from '../core/flow';
 import { INST_COLORS } from '../sounds';
 import { Btn, LETTERS, Section, Stepper, noteName } from './widgets';
@@ -123,12 +123,50 @@ function StepHeader(props: { len: number; play: number }) {
 
 // ---- a Pad: degrees up, steps across ----
 
+/** a Pad's grid as tall as the screen lets it be (at least PAD_ROWS_MIN, at most PAD_ROWS_MAX): on a phone, from the
+ * grid's top to the first screen's bottom; on a wide screen, the window below the sticky header and tabs */
+function useFitRows(ref: { current: HTMLDivElement | null }) {
+  const a = useApp();
+  useEffect(() => {
+    let frame = 0;
+    const fit = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const g = ref.current, cell = g?.querySelector('.cell') as HTMLElement | null;
+        if (!g || !cell) return;
+        const gap = parseFloat(getComputedStyle(g).rowGap) || 0;
+        const rowH = cell.offsetHeight + gap;
+        const head = (g.querySelector('.col-head') as HTMLElement | null)?.offsetHeight ?? 0;
+        let room: number;
+        if (window.matchMedia('(min-width: 960px)').matches) {
+          // a wide screen: the grid and its tools fill the window below the sticky header and tabs (scrolled to, past the
+          // source and piece bars above it)
+          const sticky = ['.header', '.tabs'].reduce((h, sel) => h + ((document.querySelector(sel) as HTMLElement | null)?.offsetHeight ?? 0), 0);
+          const tools = (g.previousElementSibling as HTMLElement | null)?.offsetHeight ?? 0;
+          room = window.innerHeight - sticky - 16 - tools - 6 - head - gap - 16;   // (the frame above and below, the tools' margin)
+        } else {
+          // a phone: the grid from where it starts to the first screen's bottom
+          const top = g.getBoundingClientRect().top + window.scrollY - document.documentElement.clientTop;
+          room = window.innerHeight - (top + head + gap) - 16;   // (16: the grid's frame below it)
+        }
+        a.setPadRows(Math.floor(room / rowH));
+      });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
+  }, [a, ref]);
+}
+
 function PadGrid() {
   const a = useApp();
   const f = a.f, li = a.line, p = a.pc, K = f.K;
   const len = f.pieceLen(li, p);
   const play = usePlayStep(a);
-  const base = a.rowBase[li] ?? 0, ROWS = PAD_ROWS;
+  const base = a.viewBase(li), ROWS = a.padRows;
+  const gridRef = useRef<HTMLDivElement>(null);
+  useFitRows(gridRef);
   const steps = Array.from({ length: len }, (_, s) => ({
     on: !!f.step(li, p, s, SF.ON), deg: f.step(li, p, s, SF.DEG), len: f.step(li, p, s, SF.LEN),
     ch: [f.step(li, p, s, SF.CH0), f.step(li, p, s, SF.CH1)].filter((c) => c !== K.NO_NOTE),
@@ -174,7 +212,7 @@ function PadGrid() {
         <div class="spacer" />
         <Btn onClick={() => a.generate()} title="a made-up piece: each press another variation">MAKE UP</Btn>
       </div>
-      <div class="grid pad" style={{ '--n': len }}>
+      <div class="grid pad" ref={gridRef} style={{ '--n': len }}>
         <StepHeader len={len} play={play} />
         {rows.map((d) => (
           <>

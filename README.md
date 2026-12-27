@@ -92,7 +92,8 @@ itself is tied to Fune's screen and keys, so it can't be compiled in.
   has the same note.
 - **Edits are heard at once**, not at the next bar. Strudel swaps the pattern in mid-cycle, at the same cycle position.
 - **The UI is touch, not keys.** Same views (STEP, ARRANGE, SONG, PERFORM) and the same operations, laid out for a
-  screen: a piano roll for PADs, a chord palette (I–VII, sevenths, ♭/♯ and Strudel Flow's kinds) for CHORD lines, lanes
+  screen: a piano roll for PADs (as many degrees as the screen fits, 15 to 29, of the model's −24..48; the FM-1's keys
+  enter 0..15), a chord palette (I–VII, sevenths, ♭/♯ and Strudel Flow's kinds) for CHORD lines, lanes
   for BEATs. KEYS (live play and recording) isn't here yet.
 - **Undo** (ctrl+z) and autosave in the browser. Space is play/stop on desktop.
 - **Tempo:** drag the BPM number (up or right is faster) or scroll on it. Tap it for a panel: type a tempo, jump by
