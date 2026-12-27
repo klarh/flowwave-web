@@ -13,6 +13,9 @@ const UNDO_MAX = 100;
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+/** a Pad's grid: degrees shown at once (the FM-1's 16 white keys are degrees 0..15), and the degrees a step takes */
+export const PAD_ROWS = 15, DEG_MIN = -24, DEG_MAX = 48;
+
 export class App {
   readonly f: Flow;
   readonly engine = new Engine();
@@ -129,6 +132,7 @@ export class App {
     this.line = Math.max(0, Math.min(K.LINES - 1, this.line | 0));
     this.piece = Array.from({ length: K.LINES }, (_, i) => Math.max(0, Math.min(K.PIECES - 1, this.piece[i] | 0)));
     this.cursor = Math.min(this.cursor, this.f.pieceLen(this.line, this.pc) - 1);
+    this.revealNotes();
   }
 
   newProject(demo: boolean) {
@@ -136,7 +140,7 @@ export class App {
       if (demo) this.f.demo(); else this.f.init();
       this.kindsFollow();
     });
-    this.line = 0; this.piece.fill(0); this.cursor = 0;
+    this.line = 0; this.piece.fill(0); this.cursor = 0; this.rowBase = [];
     this.say(demo ? 'THE DEMO' : 'A NEW PROJECT');
   }
 
@@ -217,12 +221,46 @@ export class App {
   // ---- what's in hand ----
 
   get pc() { return this.piece[this.line]; }
+
+  /** a Pad's grid: each line's lowest degree shown (PAD_ROWS from there), the page's own, not kept */
+  rowBase: number[] = [];
+  /** the degrees a Pad's piece plays (its notes and their chord notes): [lowest, highest], or null when it's empty */
+  padRange(li = this.line, p = this.piece[li]): [number, number] | null {
+    const f = this.f, K = f.K, len = f.pieceLen(li, p);
+    let lo = Infinity, hi = -Infinity;
+    for (let s = 0; s < len; s++) {
+      if (!f.step(li, p, s, SF.ON)) continue;
+      for (const k of [SF.DEG, SF.CH0, SF.CH1]) {
+        const d = f.step(li, p, s, k);
+        if (d === K.NO_NOTE) continue;
+        lo = Math.min(lo, d); hi = Math.max(hi, d);
+      }
+    }
+    return lo <= hi ? [lo, hi] : null;
+  }
+  /** a Pad's grid scrolled (in sevens, so the roots keep their rows) until every note of the piece in hand shows. Left
+   * alone when they all show already; when they can't all show, it shows from the lowest. */
+  revealNotes(li = this.line) {
+    if (this.f.line(li, LF.KIND) !== this.f.K.FK_PAD) return;
+    const r = this.padRange(li);
+    if (!r) return;
+    const [lo, hi] = r, cur = this.rowBase[li] ?? 0, top = (b: number) => b + PAD_ROWS - 1;
+    if (lo >= cur && hi <= top(cur)) return;
+    const fits: number[] = [];
+    for (let b = DEG_MIN; b <= DEG_MAX - PAD_ROWS + 1; b++) {
+      if ((b % 7 === 0 || b === DEG_MIN || b === DEG_MAX - PAD_ROWS + 1) && lo >= b && hi <= top(b)) fits.push(b);
+    }
+    this.rowBase[li] = fits.length
+      ? fits.reduce((x, y) => (Math.abs(y - cur) < Math.abs(x - cur) ? y : x))
+      : Math.max(DEG_MIN, Math.min(DEG_MAX - PAD_ROWS + 1, lo));
+    this.bump(false);
+  }
   get kind() { return this.f.line(this.line, LF.KIND); }
   get isBeat() { return this.kind === this.f.K.FK_BEAT; }
   get isChord() { return this.kind === this.f.K.FK_CHORD; }
 
-  selectLine(li: number) { this.ui(() => { this.line = li; this.cursor = Math.min(this.cursor, this.f.pieceLen(li, this.piece[li]) - 1); }); }
-  selectPiece(p: number) { this.ui(() => { this.piece[this.line] = p; this.cursor = Math.min(this.cursor, this.f.pieceLen(this.line, p) - 1); }); }
+  selectLine(li: number) { this.ui(() => { this.line = li; this.cursor = Math.min(this.cursor, this.f.pieceLen(li, this.piece[li]) - 1); this.revealNotes(); }); }
+  selectPiece(p: number) { this.ui(() => { this.piece[this.line] = p; this.cursor = Math.min(this.cursor, this.f.pieceLen(this.line, p) - 1); this.revealNotes(); }); }
 
   // ---- kinds follow instruments (fl_ui.c: line_kind, kinds_follow) ----
 
@@ -265,6 +303,7 @@ export class App {
   pastePiece() {
     if (!this.clip) { this.say('NOTHING COPIED YET'); return; }
     this.edit(() => this.applyPiece(this.line, this.pc, this.clip!));
+    this.revealNotes();
     this.say(`PASTED INTO PIECE ${'ABCDEFGH'[this.pc]}`);
   }
   private snapshotPiece(li: number, p: number): PieceSnap {
@@ -286,13 +325,14 @@ export class App {
     if (p >= this.f.K.PIECES - 1) { this.say('H IS THE LAST PIECE'); return; }
     this.edit(() => this.f.copyPiece(this.line, p, this.line, p + 1));
     this.piece[this.line] = p + 1;
+    this.revealNotes();
     this.say(`PIECE ${'ABCDEFGH'[p]} COPIED TO ${'ABCDEFGH'[p + 1]}`);
   }
   clearPiece() { this.edit(() => this.f.clearPiece(this.line, this.pc)); this.say(`PIECE ${'ABCDEFGH'[this.pc]} CLEARED`); }
 
   transpose(d: number) {
     const f = this.f, K = f.K, li = this.line, p = this.pc, chord = this.isChord;
-    const ok = (x: number) => x >= -24 && x <= 48;
+    const ok = (x: number) => x >= DEG_MIN && x <= DEG_MAX;
     for (let s = 0; s < K.STEPS; s++) {
       if (!ok(f.step(li, p, s, SF.DEG) + d)) { this.say('AS FAR AS IT GOES'); return; }
       if (!chord) for (const c of [SF.CH0, SF.CH1]) { const v = f.step(li, p, s, c); if (v !== K.NO_NOTE && !ok(v + d)) { this.say('AS FAR AS IT GOES'); return; } }
@@ -303,6 +343,7 @@ export class App {
         if (!chord) for (const c of [SF.CH0, SF.CH1]) { const v = f.step(li, p, s, c); if (v !== K.NO_NOTE) f.setStep(li, p, s, c, v + d); }
       }
     });
+    this.revealNotes();
   }
 
   rotate(d: number) {
@@ -371,6 +412,7 @@ export class App {
       }
       void K;
     });
+    this.revealNotes();
     this.say('MADE UP: A VARIATION');
   }
 

@@ -1,11 +1,9 @@
 import { useState } from 'preact/hooks';
-import { useApp, usePlayhead, type App } from '../store';
+import { useApp, usePlayhead, type App, PAD_ROWS, DEG_MIN, DEG_MAX } from '../store';
 import { LF, SF } from '../core/flow';
 import { INST_COLORS } from '../sounds';
 import { Btn, LETTERS, Section, Stepper, noteName } from './widgets';
 
-const ROWS = 15;   // a Pad's grid: degrees shown at once (the FM-1's 16 white keys are degrees 0..15)
-const degBase: number[] = [];   // each line's lowest degree shown (the page's; not kept)
 
 export function StepView() {
   const a = useApp();
@@ -130,7 +128,7 @@ function PadGrid() {
   const f = a.f, li = a.line, p = a.pc, K = f.K;
   const len = f.pieceLen(li, p);
   const play = usePlayStep(a);
-  const base = degBase[li] ?? 0;
+  const base = a.rowBase[li] ?? 0, ROWS = PAD_ROWS;
   const steps = Array.from({ length: len }, (_, s) => ({
     on: !!f.step(li, p, s, SF.ON), deg: f.step(li, p, s, SF.DEG), len: f.step(li, p, s, SF.LEN),
     ch: [f.step(li, p, s, SF.CH0), f.step(li, p, s, SF.CH1)].filter((c) => c !== K.NO_NOTE),
@@ -160,12 +158,17 @@ function PadGrid() {
     if (sound) a.previewStep(s);
   };
   const rows = Array.from({ length: ROWS }, (_, r) => base + ROWS - 1 - r);
+  // the notes out of sight, above and below (▲ and ▼ count them)
+  let above = 0, below = 0;
+  for (const st of steps) if (st.on) for (const d of [st.deg, ...st.ch]) { if (d > base + ROWS - 1) above++; else if (d < base) below++; }
   const bs = beatSteps(len);
   return (
     <div class="grid-wrap">
       <div class="grid-tools">
-        <Btn onClick={() => a.ui(() => { degBase[li] = Math.min(48 - ROWS + 1, base + 7); })} title="higher degrees">▲</Btn>
-        <Btn onClick={() => a.ui(() => { degBase[li] = Math.max(-24, base - 7); })} title="lower degrees">▼</Btn>
+        <Btn on={above > 0} onClick={() => a.ui(() => { a.rowBase[li] = Math.min(DEG_MAX - ROWS + 1, base + 7); })}
+          title={above ? `higher degrees (${above} note${above > 1 ? 's' : ''} up there)` : 'higher degrees'}>▲{above ? ` ${above}` : ''}</Btn>
+        <Btn on={below > 0} onClick={() => a.ui(() => { a.rowBase[li] = Math.max(DEG_MIN, base - 7); })}
+          title={below ? `lower degrees (${below} note${below > 1 ? 's' : ''} down there)` : 'lower degrees'}>▼{below ? ` ${below}` : ''}</Btn>
         <Btn on={a.chordMode} onClick={() => a.ui(() => { a.chordMode = !a.chordMode; })}
           title="tapping another degree on a step adds it to the step's chord (up to three notes)">+ CHORD NOTES</Btn>
         <div class="spacer" />
